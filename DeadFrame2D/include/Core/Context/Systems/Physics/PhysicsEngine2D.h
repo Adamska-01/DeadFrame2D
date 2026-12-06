@@ -13,7 +13,10 @@
 
 namespace DF2D::Engine
 {
+	class AudioListener;
+	class AudioSource;
 	class ContactEventProvider;
+	class RigidBody2D;
 }
 
 
@@ -22,8 +25,16 @@ namespace DF2D::Core
 	class PhysicsDebugDrawer;
 
 
+	/**
+	 * @brief Owns the physics world: stepping it, its gravity, and routing contacts to their components.
+	 */
 	class DF2D_API PhysicsEngine2D : public ICoreSystem, private IPhysicsContactSink
 	{
+		friend class Engine::AudioListener;
+		friend class Engine::AudioSource;
+		friend class Engine::RigidBody2D;
+
+
 	private:
 		struct FixtureRecord
 		{
@@ -58,21 +69,6 @@ namespace DF2D::Core
 		void OnContactEnd(Data::FixtureID fixtureA, Data::FixtureID fixtureB) override;
 
 
-	public:
-		PhysicsEngine2D(const Models::PhysicsConfig& physicsConfig, Models::CollisionMasks collisionMasks, std::unique_ptr<IPhysicsBackend> backend);
-
-		~PhysicsEngine2D() override;
-
-		PhysicsEngine2D(const PhysicsEngine2D&) = delete;
-
-		PhysicsEngine2D(PhysicsEngine2D&&) = delete;
-
-
-		Vector2F GetGravity() const;
-
-		void SetGravity(const Vector2F& newGravity);
-
-
 		Data::BodyID CreateBody(const Data::BodyDefinition2D& bodyDefinition);
 
 		void DestroyBody(Data::BodyID body);
@@ -80,6 +76,8 @@ namespace DF2D::Core
 		Data::FixtureID CreateFixture(Data::BodyID body, const Data::PhysicsMaterial& physicsMaterial, const Engine::ComponentHandle<Engine::ContactEventProvider>& contactEventProvider);
 
 		void DestroyFixture(Data::FixtureID fixture);
+
+		void SetFixtureSurface(Data::FixtureID fixture, const Data::PhysicsMaterial& physicsMaterial);
 
 
 		void SetBodyEnabled(Data::BodyID body, bool isEnabled);
@@ -101,6 +99,21 @@ namespace DF2D::Core
 		void ApplyLinearImpulseToCenter(Data::BodyID body, const Vector2F& impulse);
 
 		void ApplyForceToCenter(Data::BodyID body, const Vector2F& force);
+
+
+	public:
+		PhysicsEngine2D(const Models::PhysicsConfig& physicsConfig, Models::CollisionMasks collisionMasks, std::unique_ptr<IPhysicsBackend> backend);
+
+		~PhysicsEngine2D() override;
+
+		PhysicsEngine2D(const PhysicsEngine2D&) = delete;
+
+		PhysicsEngine2D(PhysicsEngine2D&&) = delete;
+
+
+		Vector2F GetGravity() const;
+
+		void SetGravity(const Vector2F& newGravity);
 
 
 		const Models::PhysicsConfig& GetPhysicsConfig() const;

@@ -189,6 +189,14 @@ namespace DF2D::Core
 		backend->DestroyFixture(fixture);
 	}
 
+	void PhysicsEngine2D::SetFixtureSurface(FixtureID fixture, const PhysicsMaterial& physicsMaterial)
+	{
+		if (fixture == 0)
+			return;
+
+		backend->SetFixtureSurface(fixture, physicsMaterial);
+	}
+
 	void PhysicsEngine2D::SetBodyEnabled(BodyID body, bool isEnabled)
 	{
 		backend->SetBodyEnabled(body, isEnabled);

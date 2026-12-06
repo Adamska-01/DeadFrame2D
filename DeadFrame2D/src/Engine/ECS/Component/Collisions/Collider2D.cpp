@@ -60,6 +60,15 @@ namespace DF2D::Engine
 		rigidBody = GetGameObject()->GetComponentInParent<RigidBody2D>(/*recursive*/ true, /*includeSelf*/ true);
 	}
 
+	void Collider2D::ApplySurface()
+	{
+		if (fixture == 0 || rigidBody == nullptr)
+			return;
+
+		rigidBody->SetFixtureSurface(fixture, physicsMaterial);
+	}
+
+
 	void Collider2D::Init()
 	{
 		transform = Guard::AgainstNullAssignment(GetGameObject()->GetTransform(), NAME_OF(transform));
@@ -86,7 +95,28 @@ namespace DF2D::Engine
 	{
 		physicsMaterial.isSensor = value;
 
-		MarkDirty();
+		ApplySurface();
+	}
+
+	void Collider2D::SetFriction(float value)
+	{
+		physicsMaterial.friction = value;
+
+		ApplySurface();
+	}
+
+	void Collider2D::SetRestitution(float value)
+	{
+		physicsMaterial.restitution = value;
+
+		ApplySurface();
+	}
+
+	void Collider2D::SetFilter(const FilterData& value)
+	{
+		physicsMaterial.filter = value;
+
+		ApplySurface();
 	}
 
 	ComponentHandle<Transform> Collider2D::GetTranform() const

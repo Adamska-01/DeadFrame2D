@@ -75,6 +75,9 @@ namespace DF2D::Engine
 
 		void DestroyFixture(Data::FixtureID fixture);
 
+		/** @brief Applies a material's friction, restitution and filter to one of this body's fixtures, in place. */
+		void SetFixtureSurface(Data::FixtureID fixture, const Data::PhysicsMaterial& physicsMaterial);
+
 
 		Core::Vector2F GetVelocity() const;
 

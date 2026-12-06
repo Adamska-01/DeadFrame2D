@@ -60,6 +60,8 @@ namespace DF2D::Internal
 
 		void DestroyFixture(Data::FixtureID fixture) override;
 
+		void SetFixtureSurface(Data::FixtureID fixture, const Data::PhysicsMaterial& physicsMaterial) override;
+
 
 		void SetBodyEnabled(Data::BodyID body, bool isEnabled) override;
 

@@ -123,6 +123,11 @@ namespace DF2D::Engine
 		physicsEngine->DestroyFixture(fixture);
 	}
 
+	void RigidBody2D::SetFixtureSurface(FixtureID fixture, const PhysicsMaterial& physicsMaterial)
+	{
+		physicsEngine->SetFixtureSurface(fixture, physicsMaterial);
+	}
+
 	Vector2F RigidBody2D::GetVelocity() const
 	{
 		return physicsEngine->GetLinearVelocity(body);

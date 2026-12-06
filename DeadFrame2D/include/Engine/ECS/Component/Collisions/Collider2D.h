@@ -37,6 +37,9 @@ namespace DF2D::Engine
 
 		void SearchRigidBody();
 
+		/** @brief Pushes the stored material's config onto the live fixture. */
+		void ApplySurface();
+
 
 	public:
 		virtual void Init();
@@ -47,6 +50,12 @@ namespace DF2D::Engine
 		bool IsTrigger() const;
 
 		void SetIsTrigger(bool value);
+
+		void SetFriction(float value);
+
+		void SetRestitution(float value);
+
+		void SetFilter(const Data::FilterData& value);
 
 
 		ComponentHandle<Transform> GetTranform() const;

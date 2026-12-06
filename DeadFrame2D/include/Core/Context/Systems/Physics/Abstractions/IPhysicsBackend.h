@@ -41,6 +41,9 @@ namespace DF2D::Core
 
 		virtual void DestroyFixture(Data::FixtureID fixture) = 0;
 
+		/** @brief Applies the physicsMaterial config to a live fixture. */
+		virtual void SetFixtureSurface(Data::FixtureID fixture, const Data::PhysicsMaterial& physicsMaterial) = 0;
+
 
 		virtual void SetBodyEnabled(Data::BodyID body, bool isEnabled) = 0;
 

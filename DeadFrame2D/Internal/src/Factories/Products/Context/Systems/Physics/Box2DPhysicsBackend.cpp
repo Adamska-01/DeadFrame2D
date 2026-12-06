@@ -316,6 +316,63 @@ namespace DF2D::Internal
 		b2fixture->GetBody()->DestroyFixture(b2fixture);
 	}
 
+	void Box2DPhysicsBackend::SetFixtureSurface(FixtureID fixture, const PhysicsMaterial& physicsMaterial)
+	{
+		auto found = fixtures.find(fixture);
+
+		if (found == fixtures.end())
+			return;
+
+		auto b2fixture = found->second;
+
+		b2fixture->SetFriction(physicsMaterial.friction);
+		b2fixture->SetRestitution(physicsMaterial.restitution);
+		b2fixture->SetRestitutionThreshold(physicsMaterial.restitutionThreshold);
+
+		// Existing contacts read the flag again on their next update, so a body already overlapping
+		// stops (or starts) being solid on the next step without the contact being recreated.
+		if (b2fixture->IsSensor() != physicsMaterial.isSensor)
+		{
+			b2fixture->SetSensor(physicsMaterial.isSensor);
+		}
+
+		const auto& currentFilter = b2fixture->GetFilterData();
+
+		// Only when it differs: setting a filter flags every contact on the fixture for re-filtering,
+		// which is wasted work on a call that only moved the friction.
+		if (currentFilter.categoryBits != physicsMaterial.filter.categoryBits
+			|| currentFilter.maskBits != physicsMaterial.filter.maskBits
+			|| currentFilter.groupIndex != physicsMaterial.filter.groupIndex)
+		{
+			b2Filter filter;
+			filter.categoryBits = physicsMaterial.filter.categoryBits;
+			filter.maskBits = physicsMaterial.filter.maskBits;
+			filter.groupIndex = physicsMaterial.filter.groupIndex;
+
+			b2fixture->SetFilterData(filter);
+		}
+
+		auto b2body = b2fixture->GetBody();
+
+		// A contact mixes the two fixtures' friction and restitution once, when it forms, and keeps
+		// the result. Without this a body already resting on something would go on using the old
+		// values until it was knocked loose.
+		for (auto edge = b2body->GetContactList(); edge != nullptr; edge = edge->next)
+		{
+			auto contact = edge->contact;
+
+			if (contact->GetFixtureA() != b2fixture && contact->GetFixtureB() != b2fixture)
+				continue;
+
+			contact->ResetFriction();
+			contact->ResetRestitution();
+			contact->ResetRestitutionThreshold();
+		}
+
+		// A sleeping body is not simulated, so it would not act on any of this until something woke it.
+		b2body->SetAwake(true);
+	}
+
 	void Box2DPhysicsBackend::SetBodyEnabled(BodyID body, bool isEnabled)
 	{
 		auto b2body = FindBody(body);
