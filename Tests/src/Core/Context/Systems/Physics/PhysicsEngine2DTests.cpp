@@ -1,7 +1,12 @@
+#include "Core/Context/Systems/Coroutines/CoroutineScheduler.h"
 #include "Core/Context/Systems/Physics/PhysicsEngine2D.h"
+#include "Engine/ECS/Component/Physics/RigidBody2D.h"
 #include "Engine/ECS/Entity/Component/Storage/ComponentBucket.h"
 #include "Mocks/Context/Systems/Physics/FakeContactProvider.h"
 #include "Mocks/Context/Systems/Physics/MockPhysicsBackend.h"
+#include "Mocks/Engine/ECS/Entity/FakeSceneHandleProvider.h"
+#include "Mocks/Engine/ECS/Entity/TestGameObject.h"
+#include "Mocks/Services/Time/MockTimeProvider.h"
 #include <doctest.h>
 
 
@@ -58,6 +63,46 @@ static ComponentHandle<FakeContactProvider> MakeProvider(std::shared_ptr<Compone
 		bucket = std::make_shared<ComponentBucket>();
 
 	return bucket->AddComponent<FakeContactProvider>(ObjectHandle<GameObject>{});
+}
+
+
+namespace
+{
+	/** @brief An engine over a mock backend, plus a scene to hang rigid bodies in. */
+	struct PhysicsWorld
+	{
+		// Declared before the scene, so it outlives the bodies that destroy themselves through it
+		MockPhysicsBackend* mock = nullptr;
+
+		std::unique_ptr<PhysicsEngine2D> physicsEngine = MakePhysicsEngine(mock);
+
+		MockTimeProvider timeProvider;
+
+		CoroutineScheduler coroutineScheduler{ &timeProvider };
+
+		std::shared_ptr<FakeSceneHandleProvider> scene = std::make_shared<FakeSceneHandleProvider>();
+
+
+		PhysicsWorld()
+		{
+			scene->SetCoreContext(CoreContext
+				{
+					.coroutineScheduler = &coroutineScheduler,
+					.physicsEngine = physicsEngine.get()
+				});
+		}
+
+
+		ComponentHandle<RigidBody2D> AddBody()
+		{
+			auto owner = scene->Create<TestGameObject>();
+
+			auto body = owner->AddComponent<RigidBody2D>(BodyDefinition2D{});
+			body->Init();
+
+			return body;
+		}
+	};
 }
 
 
@@ -139,68 +184,14 @@ TEST_CASE("SetGravity delegates to the backend and updates the configuration")
 }
 
 
-TEST_CASE("CreateBody delegates and propagates the backend id")
+// The body and fixture API is private to the components that own physics objects, so the engine's
+// handling of it is observed the way a game would reach it: through RigidBody2D, with the backend mocked.
+
+
+TEST_CASE("A fixture is forwarded to the backend for its body, material included")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
-
-	mock->nextBodyId = 7;
-
-	auto bodyDefinition = BodyDefinition2D
-	{
-		.type = BodyType2D::Dynamic,
-		.gravityScale = 0.5f
-	};
-
-	auto body = physicsEngine->CreateBody(bodyDefinition);
-
-	CHECK(body == 7);
-	CHECK(mock->createdBodies.size() == 1);
-	CHECK(mock->lastBodyDefinition.type == BodyType2D::Dynamic);
-	CHECK(mock->lastBodyDefinition.gravityScale == doctest::Approx(bodyDefinition.gravityScale));
-}
-
-
-TEST_CASE("CreateBody propagates backend failure as id 0")
-{
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
-
-	mock->createBodyFails = true;
-
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	CHECK(body <= 0);
-}
-
-
-TEST_CASE("DestroyBody delegates to the backend and ignores id 0")
-{
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
-
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	physicsEngine->DestroyBody(body);
-
-	CHECK(mock->destroyedBodies.size() == 1);
-	CHECK(mock->destroyedBodies[0] == body);
-
-	physicsEngine->DestroyBody(0);
-
-	CHECK(mock->destroyedBodies.size() == 1);
-}
-
-
-TEST_CASE("CreateFixture delegates, propagates the id and forwards the material")
-{
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
-
-	std::shared_ptr<ComponentBucket> bucket;
-	auto provider = MakeProvider(bucket);
-
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	auto physicsMaterial = PhysicsMaterial
 	{
@@ -208,63 +199,63 @@ TEST_CASE("CreateFixture delegates, propagates the id and forwards the material"
 		.isSensor = true
 	};
 
-	auto fixture = physicsEngine->CreateFixture(body, physicsMaterial, provider);
+	std::shared_ptr<ComponentBucket> bucket;
+
+	auto fixture = body->CreateFixture(physicsMaterial, MakeProvider(bucket));
 
 	CHECK(fixture == 1);
-	CHECK(mock->lastFixtureBody == body);
-	CHECK(mock->lastPhysicsMaterial.friction == doctest::Approx(physicsMaterial.friction));
-	CHECK(mock->lastPhysicsMaterial.isSensor == physicsMaterial.isSensor);
+	CHECK(world.mock->lastFixtureBody == world.mock->createdBodies.back());
+	CHECK(world.mock->lastPhysicsMaterial.friction == doctest::Approx(physicsMaterial.friction));
+	CHECK(world.mock->lastPhysicsMaterial.isSensor == physicsMaterial.isSensor);
 }
 
 
-TEST_CASE("CreateFixture with body id 0 does not touch the backend")
+TEST_CASE("A body the backend failed to create gets no fixtures and is never destroyed")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	world.mock->createBodyFails = true;
+
+	auto owner = world.scene->Create<TestGameObject>();
+	auto body = owner->AddComponent<RigidBody2D>(BodyDefinition2D{});
+	body->Init();
 
 	std::shared_ptr<ComponentBucket> bucket;
-	auto provider = MakeProvider(bucket);
 
-	auto fixture = physicsEngine->CreateFixture(0, PhysicsMaterial{}, provider);
+	CHECK(body->CreateFixture(PhysicsMaterial{}, MakeProvider(bucket)) == 0);
+	CHECK(world.mock->createdFixtures.empty());
 
-	CHECK(fixture == 0);
-	CHECK(mock->createdFixtures.empty());
+	owner->RemoveComponent(body);
+
+	CHECK(world.mock->destroyedBodies.empty());
 }
 
 
-TEST_CASE("CreateFixture propagates backend failure as id 0")
+TEST_CASE("A fixture the backend failed to create is reported as id 0")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
+
+	world.mock->createFixtureFails = true;
 
 	std::shared_ptr<ComponentBucket> bucket;
-	auto provider = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	mock->createFixtureFails = true;
-
-	auto fixture = physicsEngine->CreateFixture(body, PhysicsMaterial{}, provider);
-
-	CHECK(fixture == 0);
+	CHECK(body->CreateFixture(PhysicsMaterial{}, MakeProvider(bucket)) == 0);
 }
 
 
 TEST_CASE("Contact begin routes mirrored collision info to both providers")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto providerA = MakeProvider(bucket);
 	auto providerB = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
+	auto fixtureA = body->CreateFixture(PhysicsMaterial{}, providerA);
+	auto fixtureB = body->CreateFixture(PhysicsMaterial{}, providerB);
 
-	auto fixtureA = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerA);
-	auto fixtureB = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerB);
-
-	mock->sink->OnContactBegin(fixtureA, fixtureB, Vector2F(10.0f, 20.0f), Vector2F(0.0f, 1.0f));
+	world.mock->sink->OnContactBegin(fixtureA, fixtureB, Vector2F(10.0f, 20.0f), Vector2F(0.0f, 1.0f));
 
 	REQUIRE(providerA->enterInfos.size() == 1);
 	REQUIRE(providerB->enterInfos.size() == 1);
@@ -284,19 +275,17 @@ TEST_CASE("Contact begin routes mirrored collision info to both providers")
 
 TEST_CASE("Contact end routes zeroed collision info to both providers")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto providerA = MakeProvider(bucket);
 	auto providerB = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
+	auto fixtureA = body->CreateFixture(PhysicsMaterial{}, providerA);
+	auto fixtureB = body->CreateFixture(PhysicsMaterial{}, providerB);
 
-	auto fixtureA = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerA);
-	auto fixtureB = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerB);
-
-	mock->sink->OnContactEnd(fixtureA, fixtureB);
+	world.mock->sink->OnContactEnd(fixtureA, fixtureB);
 
 	REQUIRE(providerA->exitInfos.size() == 1);
 	REQUIRE(providerB->exitInfos.size() == 1);
@@ -310,18 +299,16 @@ TEST_CASE("Contact end routes zeroed collision info to both providers")
 
 TEST_CASE("Contacts with unknown fixture ids are ignored")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto provider = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
+	auto fixture = body->CreateFixture(PhysicsMaterial{}, provider);
 
-	auto fixture = physicsEngine->CreateFixture(body, PhysicsMaterial{}, provider);
-
-	mock->sink->OnContactBegin(fixture, 999, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
-	mock->sink->OnContactEnd(999, fixture);
+	world.mock->sink->OnContactBegin(fixture, 999, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
+	world.mock->sink->OnContactEnd(999, fixture);
 
 	CHECK(provider->enterInfos.empty());
 	CHECK(provider->exitInfos.empty());
@@ -330,23 +317,21 @@ TEST_CASE("Contacts with unknown fixture ids are ignored")
 
 TEST_CASE("Contacts involving a destroyed provider are skipped")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto providerA = MakeProvider(bucket);
 	auto providerB = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	auto fixtureA = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerA);
-	auto fixtureB = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerB);
+	auto fixtureA = body->CreateFixture(PhysicsMaterial{}, providerA);
+	auto fixtureB = body->CreateFixture(PhysicsMaterial{}, providerB);
 
 	// The provider component dies while its fixture record still exists
 	bucket->RemoveComponent(providerA);
 
-	mock->sink->OnContactBegin(fixtureA, fixtureB, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
-	mock->sink->OnContactEnd(fixtureA, fixtureB);
+	world.mock->sink->OnContactBegin(fixtureA, fixtureB, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
+	world.mock->sink->OnContactEnd(fixtureA, fixtureB);
 
 	// The stale handle resolves to null, so neither side is invoked and nothing crashes
 	CHECK(providerB->enterInfos.empty());
@@ -354,28 +339,26 @@ TEST_CASE("Contacts involving a destroyed provider are skipped")
 }
 
 
-TEST_CASE("DestroyFixture purges the record before the backend call")
+TEST_CASE("Destroying a fixture purges its record before the backend call")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto providerA = MakeProvider(bucket);
 	auto providerB = MakeProvider(bucket);
 
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	auto fixtureA = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerA);
-	auto fixtureB = physicsEngine->CreateFixture(body, PhysicsMaterial{}, providerB);
+	auto fixtureA = body->CreateFixture(PhysicsMaterial{}, providerA);
+	auto fixtureB = body->CreateFixture(PhysicsMaterial{}, providerB);
 
 	// Emulate Box2D firing an end contact for the dying fixture during destruction
-	mock->destroyFixtureFiresEndContact = true;
-	mock->endContactOtherFixture = fixtureB;
+	world.mock->destroyFixtureFiresEndContact = true;
+	world.mock->endContactOtherFixture = fixtureB;
 
-	physicsEngine->DestroyFixture(fixtureA);
+	body->DestroyFixture(fixtureA);
 
-	CHECK(mock->destroyedFixtures.size() == 1);
-	CHECK(mock->destroyedFixtures[0] == fixtureA);
+	CHECK(world.mock->destroyedFixtures.size() == 1);
+	CHECK(world.mock->destroyedFixtures[0] == fixtureA);
 
 	// The record was purged before the backend call, so no provider is invoked
 	CHECK(providerA->exitInfos.empty());
@@ -383,39 +366,41 @@ TEST_CASE("DestroyFixture purges the record before the backend call")
 }
 
 
-TEST_CASE("DestroyFixture ignores id 0")
+TEST_CASE("Destroying fixture id 0 does not reach the backend")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+	auto body = world.AddBody();
 
-	physicsEngine->DestroyFixture(0);
+	body->DestroyFixture(0);
 
-	CHECK(mock->destroyedFixtures.empty());
+	CHECK(world.mock->destroyedFixtures.empty());
 }
 
 
-TEST_CASE("DestroyBody purges all fixture records belonging to that body")
+TEST_CASE("Destroying a body purges all fixture records belonging to it")
 {
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
+	PhysicsWorld world;
+
+	auto ownerA = world.scene->Create<TestGameObject>();
+	auto bodyA = ownerA->AddComponent<RigidBody2D>(BodyDefinition2D{});
+	bodyA->Init();
+
+	auto bodyB = world.AddBody();
 
 	std::shared_ptr<ComponentBucket> bucket;
 	auto providerA = MakeProvider(bucket);
 	auto providerB = MakeProvider(bucket);
 	auto providerC = MakeProvider(bucket);
 
-	auto bodyA = physicsEngine->CreateBody(BodyDefinition2D{});
-	auto bodyB = physicsEngine->CreateBody(BodyDefinition2D{});
+	auto fixtureA = bodyA->CreateFixture(PhysicsMaterial{}, providerA);
+	auto fixtureB = bodyA->CreateFixture(PhysicsMaterial{}, providerB);
+	auto fixtureC = bodyB->CreateFixture(PhysicsMaterial{}, providerC);
 
-	auto fixtureA = physicsEngine->CreateFixture(bodyA, PhysicsMaterial{}, providerA);
-	auto fixtureB = physicsEngine->CreateFixture(bodyA, PhysicsMaterial{}, providerB);
-	auto fixtureC = physicsEngine->CreateFixture(bodyB, PhysicsMaterial{}, providerC);
-
-	physicsEngine->DestroyBody(bodyA);
+	ownerA->RemoveComponent(bodyA);
 
 	// Contacts referencing the destroyed body's fixtures are now ignored
-	mock->sink->OnContactBegin(fixtureA, fixtureC, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
-	mock->sink->OnContactEnd(fixtureB, fixtureC);
+	world.mock->sink->OnContactBegin(fixtureA, fixtureC, Vector2F(1.0f, 1.0f), Vector2F(0.0f, 1.0f));
+	world.mock->sink->OnContactEnd(fixtureB, fixtureC);
 
 	CHECK(providerA->enterInfos.empty());
 	CHECK(providerB->exitInfos.empty());
@@ -423,64 +408,12 @@ TEST_CASE("DestroyBody purges all fixture records belonging to that body")
 	CHECK(providerC->exitInfos.empty());
 
 	// The surviving body's fixture still routes contacts against other live fixtures
-	auto fixtureD = physicsEngine->CreateFixture(bodyB, PhysicsMaterial{}, providerA);
+	auto fixtureD = bodyB->CreateFixture(PhysicsMaterial{}, providerA);
 
-	mock->sink->OnContactBegin(fixtureC, fixtureD, Vector2F(2.0f, 2.0f), Vector2F(1.0f, 0.0f));
+	world.mock->sink->OnContactBegin(fixtureC, fixtureD, Vector2F(2.0f, 2.0f), Vector2F(1.0f, 0.0f));
 
 	CHECK(providerC->enterInfos.size() == 1);
 	CHECK(providerA->enterInfos.size() == 1);
-}
-
-
-TEST_CASE("Body operations pass through to the backend")
-{
-	MockPhysicsBackend* mock = nullptr;
-	auto physicsEngine = MakePhysicsEngine(mock);
-
-	auto body = physicsEngine->CreateBody(BodyDefinition2D{});
-
-	physicsEngine->SetBodyEnabled(body, false);
-	CHECK(mock->lastBodyOpTarget == body);
-	CHECK(mock->lastBodyEnabled == false);
-
-	physicsEngine->SetBodyType(body, BodyType2D::Kinematic);
-	CHECK(mock->lastBodyType == BodyType2D::Kinematic);
-
-	physicsEngine->SetBodyTransform(body, Vector2F(64.0f, 32.0f), 1.5f);
-	CHECK(mock->lastBodyPosition.x == doctest::Approx(64.0f));
-	CHECK(mock->lastBodyPosition.y == doctest::Approx(32.0f));
-	CHECK(mock->lastBodyAngle == doctest::Approx(1.5f));
-
-	mock->bodyTransformResult = { Vector2F(128.0f, 16.0f), 0.5f };
-
-	auto bodyTransform = physicsEngine->GetBodyTransform(body);
-	CHECK(bodyTransform.position.x == doctest::Approx(128.0f));
-	CHECK(bodyTransform.position.y == doctest::Approx(16.0f));
-	CHECK(bodyTransform.angle == doctest::Approx(0.5f));
-
-	physicsEngine->SetBodyAwake(body, true);
-	CHECK(mock->lastBodyAwake == true);
-
-	physicsEngine->SetBodyGravityScale(body, 0.25f);
-	CHECK(mock->lastGravityScale == doctest::Approx(0.25f));
-
-	mock->linearVelocityResult = Vector2F(3.0f, -4.0f);
-
-	auto velocity = physicsEngine->GetLinearVelocity(body);
-	CHECK(velocity.x == doctest::Approx(3.0f));
-	CHECK(velocity.y == doctest::Approx(-4.0f));
-
-	physicsEngine->SetLinearVelocity(body, Vector2F(5.0f, 6.0f));
-	CHECK(mock->lastLinearVelocity.x == doctest::Approx(5.0f));
-	CHECK(mock->lastLinearVelocity.y == doctest::Approx(6.0f));
-
-	physicsEngine->ApplyLinearImpulseToCenter(body, Vector2F(7.0f, 8.0f));
-	CHECK(mock->lastImpulse.x == doctest::Approx(7.0f));
-	CHECK(mock->lastImpulse.y == doctest::Approx(8.0f));
-
-	physicsEngine->ApplyForceToCenter(body, Vector2F(9.0f, 10.0f));
-	CHECK(mock->lastForce.x == doctest::Approx(9.0f));
-	CHECK(mock->lastForce.y == doctest::Approx(10.0f));
 }
 
 

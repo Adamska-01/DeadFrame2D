@@ -55,6 +55,12 @@ struct MockPhysicsBackend : DF2D::Core::IPhysicsBackend
 
 	DF2D::Data::PhysicsMaterial lastPhysicsMaterial{};
 
+	int setFixtureSurfaceCount{0};
+
+	DF2D::Data::FixtureID lastSurfaceFixture{0};
+
+	DF2D::Data::PhysicsMaterial lastSurfaceMaterial{};
+
 	DF2D::Data::BodyID lastBodyOpTarget{0};
 
 	bool lastBodyEnabled{true};
@@ -134,6 +140,13 @@ struct MockPhysicsBackend : DF2D::Core::IPhysicsBackend
 
 		if (destroyFixtureFiresEndContact && sink != nullptr)
 			sink->OnContactEnd(fixture, endContactOtherFixture);
+	}
+
+	void SetFixtureSurface(DF2D::Data::FixtureID fixture, const DF2D::Data::PhysicsMaterial& physicsMaterial) override
+	{
+		setFixtureSurfaceCount++;
+		lastSurfaceFixture = fixture;
+		lastSurfaceMaterial = physicsMaterial;
 	}
 
 	void SetBodyEnabled(DF2D::Data::BodyID body, bool isEnabled) override

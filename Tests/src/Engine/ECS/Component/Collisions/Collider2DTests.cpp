@@ -144,7 +144,7 @@ TEST_CASE("SetNewBoxShape marks the collider dirty and rebuild destroys the old 
 	CHECK(box->halfExtents.y == doctest::Approx(4.0f));
 }
 
-TEST_CASE("SetIsTrigger updates IsTrigger immediately and the flag reaches the next rebuilt fixture")
+TEST_CASE("Surface setters update the live fixture at once, without rebuilding it")
 {
 	ColliderFixture fixture;
 	auto owner = fixture.scene->Create<TestGameObject>();
@@ -158,14 +158,27 @@ TEST_CASE("SetIsTrigger updates IsTrigger immediately and the flag reaches the n
 
 	CHECK_FALSE(collider->IsTrigger());
 
+	auto builtFixture = fixture.physicsBackend->createdFixtures.back();
+
 	collider->SetIsTrigger(true);
 
-	// The flag itself flips synchronously, ahead of the deferred rebuild
 	CHECK(collider->IsTrigger());
+	CHECK(fixture.physicsBackend->lastSurfaceFixture == builtFixture);
+	CHECK(fixture.physicsBackend->lastSurfaceMaterial.isSensor);
+
+	collider->SetFriction(0.7f);
+	collider->SetRestitution(0.4f);
+	collider->SetFilter(FilterData{ .categoryBits = 2 });
+
+	CHECK(fixture.physicsBackend->setFixtureSurfaceCount == 4);
+	CHECK(fixture.physicsBackend->lastSurfaceMaterial.friction == doctest::Approx(0.7f));
+	CHECK(fixture.physicsBackend->lastSurfaceMaterial.restitution == doctest::Approx(0.4f));
+	CHECK(fixture.physicsBackend->lastSurfaceMaterial.filter.categoryBits == 2);
 
 	collider->Update(0.016f);
 
-	CHECK(fixture.physicsBackend->lastPhysicsMaterial.isSensor);
+	CHECK(fixture.physicsBackend->createdFixtures.size() == 1);
+	CHECK(fixture.physicsBackend->destroyedFixtures.empty());
 }
 
 TEST_CASE("A collider with no RigidBody2D never creates a fixture, but keeps retrying")
@@ -246,7 +259,7 @@ TEST_CASE("A collider whose RigidBody2D disappears drops its stale fixture id in
 	// The RigidBody2D goes away, taking its fixture with it; the collider is marked dirty
 	// again but has nothing to search for
 	owner->RemoveComponent(rigidBody);
-	collider->SetIsTrigger(true);
+	collider->MarkDirty();
 	collider->Update(0.016f);
 
 	CHECK(fixture.physicsBackend->destroyedFixtures.empty());

@@ -247,7 +247,7 @@ TEST_CASE("A collider whose RigidBody2D disappears drops its stale fixture ids i
 	// The RigidBody2D goes away, taking its fixtures with it; the collider is marked dirty
 	// again but has nothing to search for
 	owner->RemoveComponent(rigidBody);
-	collider->SetIsTrigger(true);
+	collider->MarkDirty();
 	collider->Update(0.016f);
 
 	// Nothing was (or could be) destroyed through the backend, and nothing was rebuilt
