@@ -22,6 +22,9 @@ namespace DF2D::Engine
 
 		Data::LayoutPadding padding;
 
+		/** @brief Padding is only written once asked for, so a stylesheet's padding stands until then. */
+		bool hasPadding = false;
+
 
 		void ApplySpacing();
 

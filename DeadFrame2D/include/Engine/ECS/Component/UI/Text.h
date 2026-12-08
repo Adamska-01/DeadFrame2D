@@ -1,11 +1,11 @@
 #pragma once
-#include "Constants/CommonColors.h"
 #include "Core/Math/Color.h"
 #include "Core/Math/Vector2.h"
 #include "Data/Components/UI/Text/FontStyle.h"
 #include "Data/Components/UI/Text/TextAlignment.h"
 #include "DF2D_API.h"
 #include "Engine/ECS/Entity/Component/Core/UI/UIComponent.h"
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -17,6 +17,8 @@ namespace DF2D::Engine
 	 *
 	 * Font size, weight and style are element properties rather than part of loading a font, so a
 	 * single loaded face serves every size in the game and changing size costs nothing but a restyle.
+	 *
+	 * Anything not set here is inherited from the stylesheet and the parent element.
 	 */
 	class DF2D_API Text : public UIComponent
 	{
@@ -28,15 +30,17 @@ namespace DF2D::Engine
 
 		std::string fontFamily;
 
-		float fontSize = 24.0f;
+		// Empty until set. Component styles are inline and beat every stylesheet rule, so writing a
+		// default would stop the text inheriting from what it sits in, such as a button's hover colour.
+		std::optional<float> fontSize;
 
-		Core::Color color = Constants::CommonColors::WHITE;
+		std::optional<Core::Color> color;
 
-		Data::FontStyle fontStyle = Data::FontStyle::NORMAL;
+		std::optional<Data::FontStyle> fontStyle;
 
-		Data::TextAlignment alignment = Data::TextAlignment::LEFT;
+		std::optional<Data::TextAlignment> alignment;
 
-		bool wordWrap = true;
+		std::optional<bool> wordWrap;
 
 
 		void ApplyTextStyle();
@@ -70,9 +74,11 @@ namespace DF2D::Engine
 
 		const std::string& GetText() const;
 
-		float GetFontSize() const;
+		/** @brief The size set on this component, or empty when it comes from the stylesheet. */
+		std::optional<float> GetFontSize() const;
 
-		Core::Color GetColor() const;
+		/** @brief The colour set on this component, or empty when it comes from the stylesheet. */
+		std::optional<Core::Color> GetColor() const;
 
 		/** @brief The size this text wants, for sizing an element to fit its content. */
 		Core::Vector2F GetPreferredSize() const;

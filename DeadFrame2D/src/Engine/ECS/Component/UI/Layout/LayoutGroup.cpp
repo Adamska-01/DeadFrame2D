@@ -35,6 +35,7 @@ namespace DF2D::Engine
 	void LayoutGroup::SetPadding(const LayoutPadding& value)
 	{
 		padding = value;
+		hasPadding = true;
 
 		ApplyPadding();
 	}
@@ -61,6 +62,9 @@ namespace DF2D::Engine
 
 	void LayoutGroup::ApplyPadding()
 	{
+		if (!hasPadding)
+			return;
+
 		// Use dp so the padding scales with the children and the rest of the layout.
 		SetStyle(UIStyleProperty::PADDING_LEFT, StyleValues::ToDp(padding.left));
 		SetStyle(UIStyleProperty::PADDING_RIGHT, StyleValues::ToDp(padding.right));

@@ -27,6 +27,13 @@ namespace DF2D::Internal
 		if (sink == nullptr)
 			return;
 
+		// RmlUi raises these on every element the pointer newly enters or leaves, and they bubble. One
+		// arriving from a descendant means the pointer moved within this element, not into or out of it.
+		auto isHoverEvent = event.GetId() == Rml::EventId::Mouseover || event.GetId() == Rml::EventId::Mouseout;
+
+		if (isHoverEvent && event.GetTargetElement() != event.GetCurrentElement())
+			return;
+
 		auto payload = UIEventPayload();
 		auto eventType = UIEventType::CLICK;
 

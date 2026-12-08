@@ -118,6 +118,8 @@ button
 	font-size: 16dp;
 	padding: 10dp 18dp;
 	text-align: center;
+	/* Takes effect when the button is a layout group. */
+	justify-content: center;
 	cursor: pointer;
 	transition: border-color background-color color 0.08s linear-in-out;
 }

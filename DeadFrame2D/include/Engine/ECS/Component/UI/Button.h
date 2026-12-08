@@ -1,8 +1,6 @@
 #pragma once
 #include "DF2D_API.h"
 #include "Engine/ECS/Entity/Component/Core/UI/Abstractions/IInteractableUI.h"
-#include <string>
-#include <string_view>
 
 
 namespace DF2D::Engine
@@ -12,31 +10,21 @@ namespace DF2D::Engine
 	 *
 	 * Carries no visual state of its own. Hovered, pressed and disabled looks come from the stylesheet
 	 * selecting on the element's own states, so restyling a button never means recompiling.
+	 *
+	 * Draws no caption either: that is a Text on a child object, which ButtonBlueprint sets up.
 	 */
 	class DF2D_API Button : public IInteractableUI
 	{
 		TYPE_INFO(Button, IInteractableUI);
 
 
-	private:
-		std::string label;
-
-
 	protected:
 		Data::UIElementType GetElementType() const override;
-
-		void OnInteractableCreated() override;
 
 
 	public:
 		Button();
 
 		virtual ~Button() override = default;
-
-
-		/** @brief Sets the button's caption. Safe to call before the component is initialised. */
-		void SetText(std::string_view value);
-
-		const std::string& GetText() const;
 	};
 }

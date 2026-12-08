@@ -40,25 +40,43 @@ namespace DF2D::Engine
 
 	void Text::ApplyTextStyle()
 	{
-		// Use dp so the font size scales with the canvas like stylesheet-defined sizes.
-		SetStyle(UIStyleProperty::FONT_SIZE, StyleValues::ToDp(fontSize));
-		SetStyle(UIStyleProperty::COLOR, color);
-		SetStyle(UIStyleProperty::TEXT_ALIGN, ToAlignmentValue(alignment));
-		SetStyle(UIStyleProperty::WHITE_SPACE, wordWrap ? "normal" : "nowrap");
+		if (fontSize)
+		{
+			// Use dp so the font size scales with the canvas like stylesheet-defined sizes.
+			SetStyle(UIStyleProperty::FONT_SIZE, StyleValues::ToDp(*fontSize));
+		}
+
+		if (color)
+		{
+			SetStyle(UIStyleProperty::COLOR, *color);
+		}
+
+		if (alignment)
+		{
+			SetStyle(UIStyleProperty::TEXT_ALIGN, ToAlignmentValue(*alignment));
+		}
+
+		if (wordWrap)
+		{
+			SetStyle(UIStyleProperty::WHITE_SPACE, *wordWrap ? "normal" : "nowrap");
+		}
 
 		if (!fontFamily.empty())
 		{
 			SetStyle(UIStyleProperty::FONT_FAMILY, fontFamily);
 		}
 
-		SetStyle(UIStyleProperty::FONT_WEIGHT, HasFontStyle(fontStyle, FontStyle::BOLD) ? "bold" : "normal");
-		SetStyle(UIStyleProperty::FONT_STYLE, HasFontStyle(fontStyle, FontStyle::ITALIC) ? "italic" : "normal");
+		if (fontStyle)
+		{
+			SetStyle(UIStyleProperty::FONT_WEIGHT, HasFontStyle(*fontStyle, FontStyle::BOLD) ? "bold" : "normal");
+			SetStyle(UIStyleProperty::FONT_STYLE, HasFontStyle(*fontStyle, FontStyle::ITALIC) ? "italic" : "normal");
 
-		auto decoration = HasFontStyle(fontStyle, FontStyle::UNDERLINE)
-			? "underline"
-			: HasFontStyle(fontStyle, FontStyle::STRIKETHROUGH) ? "line-through" : "none";
+			auto decoration = HasFontStyle(*fontStyle, FontStyle::UNDERLINE)
+				? "underline"
+				: HasFontStyle(*fontStyle, FontStyle::STRIKETHROUGH) ? "line-through" : "none";
 
-		SetStyle(UIStyleProperty::TEXT_DECORATION, decoration);
+			SetStyle(UIStyleProperty::TEXT_DECORATION, decoration);
+		}
 	}
 
 
@@ -137,12 +155,12 @@ namespace DF2D::Engine
 		return text;
 	}
 
-	float Text::GetFontSize() const
+	std::optional<float> Text::GetFontSize() const
 	{
 		return fontSize;
 	}
 
-	Color Text::GetColor() const
+	std::optional<Color> Text::GetColor() const
 	{
 		return color;
 	}
