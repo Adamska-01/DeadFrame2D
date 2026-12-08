@@ -391,4 +391,35 @@ TEST_CASE("UnloadTexture drops a registered texture from the path cache")
 }
 
 
+TEST_CASE("SetTextureFilter reaches the backend only for textures the manager holds")
+{
+	auto mock = std::make_unique<MockTextureBackend>();
+	auto mockPtr = mock.get();
+
+	auto manager = std::make_unique<TextureManager>(std::move(mock));
+
+	auto texture = manager->LoadTexture("test.png");
+
+	manager->SetTextureFilter(texture, DF2D::Data::TextureFilter::LINEAR);
+	manager->SetTextureFilter(texture + 1, DF2D::Data::TextureFilter::LINEAR);
+
+	CHECK(mockPtr->setFilterCount == 1);
+	CHECK(mockPtr->lastFilter == DF2D::Data::TextureFilter::LINEAR);
+}
+
+
+TEST_CASE("LoadTexture treats both slash directions as the same file")
+{
+	auto mock = std::make_unique<MockTextureBackend>();
+	auto mockPtr = mock.get();
+
+	auto manager = std::make_unique<TextureManager>(std::move(mock));
+
+	auto first = manager->LoadTexture("folder\\test.png");
+	auto second = manager->LoadTexture("folder/test.png");
+
+	CHECK(first == second);
+	CHECK(mockPtr->loadCount == 1);
+}
+
 TEST_SUITE_END();

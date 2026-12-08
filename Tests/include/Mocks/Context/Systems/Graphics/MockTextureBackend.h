@@ -28,6 +28,10 @@ struct MockTextureBackend : DF2D::Core::ITextureBackend
 
 	size_t lastCreatedByteCount{0};
 
+	int setFilterCount{0};
+
+	DF2D::Data::TextureFilter lastFilter{DF2D::Data::TextureFilter::NEAREST};
+
 	std::string lastLoadedFile;
 
 	std::unordered_map<DF2D::Data::TextureID, DF2D::Core::Vector2I> sizes;
@@ -64,6 +68,12 @@ struct MockTextureBackend : DF2D::Core::ITextureBackend
 	{
 		unloadCount++;
 		sizes.erase(id);
+	}
+
+	void SetFilter(DF2D::Data::TextureID id, DF2D::Data::TextureFilter filter) override
+	{
+		setFilterCount++;
+		lastFilter = filter;
 	}
 
 	DF2D::Core::Vector2I GetTextureSize(DF2D::Data::TextureID id) override
