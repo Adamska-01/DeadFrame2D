@@ -183,5 +183,23 @@ TEST_CASE("Text authors its font size in dp, so it scales along with the context
 	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::FONT_SIZE) == "18dp");
 }
 
+TEST_CASE("Text writes no style it was not given, so it inherits from the element it sits in")
+{
+	CanvasScaleFixture fixture;
+
+	auto child = fixture.scene->Spawn<TestGameObject>();
+	child->SetParent(fixture.canvasObject);
+
+	auto text = child->AddComponent<Text>();
+
+	fixture.scene->Init();
+
+	auto elementId = text->GetElement().Id();
+
+	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::FONT_SIZE).empty());
+	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::COLOR).empty());
+	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::TEXT_ALIGN).empty());
+}
+
 
 TEST_SUITE_END();

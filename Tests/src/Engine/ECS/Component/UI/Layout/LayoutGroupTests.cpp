@@ -103,5 +103,22 @@ TEST_CASE("Padding is authored in dp, not px, so it scales with the canvas's UI 
 	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::PADDING_BOTTOM) == "8dp");
 }
 
+TEST_CASE("A group with no padding set writes none, leaving the stylesheet's padding in place")
+{
+	LayoutGroupFixture fixture;
+
+	auto object = fixture.scene->Spawn<TestGameObject>();
+	object->SetParent(fixture.canvasObject);
+
+	auto group = object->AddComponent<GridLayoutGroup>();
+
+	fixture.scene->Init();
+
+	auto elementId = group->GetElement().Id();
+
+	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::PADDING_LEFT).empty());
+	CHECK(fixture.mock->PropertyOf(elementId, UIStyleProperty::PADDING_TOP).empty());
+}
+
 
 TEST_SUITE_END();
