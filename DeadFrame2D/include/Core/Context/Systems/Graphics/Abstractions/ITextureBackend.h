@@ -1,5 +1,6 @@
 #pragma once
 #include "Core/Math/Vector2.h"
+#include "Data/Systems/Graphics/TextureFilter.h"
 #include "Data/Systems/Graphics/TextureID.h"
 #include "DF2D_API.h"
 #include <cstdint>
@@ -34,6 +35,9 @@ namespace DF2D::Core
 
 		/** @brief Destroys a texture. Unknown or already-released ids are ignored. */
 		virtual void UnloadTexture(Data::TextureID id) = 0;
+
+		/** @brief Sets how one texture is sampled when scaled. Unknown ids are ignored. */
+		virtual void SetFilter(Data::TextureID id, Data::TextureFilter filter) = 0;
 
 		/** @brief Returns the texture's size in pixels, or zero if the id is unknown. */
 		virtual Vector2I GetTextureSize(Data::TextureID id) = 0;

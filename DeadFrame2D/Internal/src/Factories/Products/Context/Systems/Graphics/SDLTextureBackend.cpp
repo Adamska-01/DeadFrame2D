@@ -107,6 +107,14 @@ namespace DF2D::Internal
 		registry->RemoveTexture(id, true);
 	}
 
+	void SDLTextureBackend::SetFilter(Data::TextureID id, Data::TextureFilter filter)
+	{
+		if (auto* texture = registry->GetTexture(id); texture != nullptr)
+		{
+			SDL_SetTextureScaleMode(texture, filter == TextureFilter::LINEAR ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+		}
+	}
+
 	Vector2I SDLTextureBackend::GetTextureSize(Data::TextureID id)
 	{
 		auto* texture = registry->GetTexture(id);

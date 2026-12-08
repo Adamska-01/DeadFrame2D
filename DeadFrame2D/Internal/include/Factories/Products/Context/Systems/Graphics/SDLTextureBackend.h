@@ -37,6 +37,8 @@ namespace DF2D::Internal
 
 		void UnloadTexture(Data::TextureID id) override;
 
+		void SetFilter(Data::TextureID id, Data::TextureFilter filter) override;
+
 		Core::Vector2I GetTextureSize(Data::TextureID id) override;
 	};
 }

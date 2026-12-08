@@ -51,6 +51,7 @@ namespace DF2D::Core
 	{
 		auto coreCtx = systemInitializer->GetCoreContext();
 		auto splashTexture = coreCtx.textureManager->LoadTexture(Paths::Files::SPLASH_SCREEN);
+		coreCtx.textureManager->SetTextureFilter(splashTexture, TextureFilter::LINEAR);
 		auto renderTargetSize = coreCtx.renderer->GetResolutionTarget();
 
 		auto size = coreCtx.textureManager->GetTextureSize(splashTexture);

@@ -80,6 +80,9 @@ namespace DF2D::Core
 		/** @brief Releases a single texture. Cached file textures are also dropped from the cache. */
 		void UnloadTexture(Data::TextureID id);
 
+		/** @brief Sets how a texture is sampled when scaled. Applies to everything drawing it. */
+		void SetTextureFilter(Data::TextureID id, Data::TextureFilter filter);
+
 		Vector2I GetTextureSize(Data::TextureID id);
 
 		void ClearCache();

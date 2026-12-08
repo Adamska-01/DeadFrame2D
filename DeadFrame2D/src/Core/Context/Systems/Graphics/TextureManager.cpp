@@ -1,4 +1,5 @@
 #include "Core/Context/Systems/Graphics/TextureManager.h"
+#include <algorithm>
 
 
 namespace DF2D::Core
@@ -38,6 +39,9 @@ namespace DF2D::Core
 	Data::TextureID TextureManager::LoadTexture(std::string_view filename)
 	{
 		auto source = std::string(filename);
+
+		// Key consistency
+		std::replace(source.begin(), source.end(), '\\', '/');
 
 		auto cached = sourceToID.find(source);
 
@@ -108,6 +112,14 @@ namespace DF2D::Core
 		backend->UnloadTexture(id);
 
 		textures.erase(it);
+	}
+
+	void TextureManager::SetTextureFilter(Data::TextureID id, Data::TextureFilter filter)
+	{
+		if (textures.contains(id))
+		{
+			backend->SetFilter(id, filter);
+		}
 	}
 
 	Vector2I TextureManager::GetTextureSize(Data::TextureID id)
