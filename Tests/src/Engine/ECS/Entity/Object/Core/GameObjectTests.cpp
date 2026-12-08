@@ -9,6 +9,30 @@
 using namespace DF2D::Engine;
 
 
+namespace
+{
+	/** @brief Remembers what it was last told about its GameObject being active. */
+	class ActiveStateRecorder : public GameComponent
+	{
+		TYPE_INFO(ActiveStateRecorder, GameComponent);
+
+
+	public:
+		int notificationCount = 0;
+
+		bool lastState = true;
+
+
+	protected:
+		void OnGameObjectActiveStateChangedHandler(const ObjectHandle<GameObject>& obj, bool isActive) override
+		{
+			notificationCount++;
+			lastState = isActive;
+		}
+	};
+}
+
+
 TEST_SUITE_BEGIN("GameObject");
 
 
@@ -141,6 +165,34 @@ TEST_CASE("Reactivating a parent restores an active child's IsActive")
 	parent->SetActive(true);
 
 	CHECK(child->IsActive());
+}
+
+TEST_CASE("Toggling a parent notifies direct children and grandchildren alike")
+{
+	auto scene = std::make_shared<FakeSceneHandleProvider>();
+	auto parent = scene->Create<TestGameObject>();
+	auto child = scene->Create<TestGameObject>();
+	auto grandchild = scene->Create<TestGameObject>();
+
+	child->SetParent(parent);
+	grandchild->SetParent(child);
+
+	auto childRecorder = child->AddComponent<ActiveStateRecorder>();
+	auto grandchildRecorder = grandchild->AddComponent<ActiveStateRecorder>();
+
+	parent->SetActive(false);
+
+	CHECK(childRecorder->notificationCount == 1);
+	CHECK_FALSE(childRecorder->lastState);
+	CHECK(grandchildRecorder->notificationCount == 1);
+	CHECK_FALSE(grandchildRecorder->lastState);
+
+	parent->SetActive(true);
+
+	CHECK(childRecorder->notificationCount == 2);
+	CHECK(childRecorder->lastState);
+	CHECK(grandchildRecorder->notificationCount == 2);
+	CHECK(grandchildRecorder->lastState);
 }
 
 TEST_CASE("Destroy detaches the object from its parent's children")

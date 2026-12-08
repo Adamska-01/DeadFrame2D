@@ -162,14 +162,7 @@ namespace DF2D::Engine
 			}
 		}
 
-		for (const auto& child : children) 
-		{
-			if (child == nullptr || child->isDestroyed)
-				continue;
-
-			child->hasActiveParent = newState;
-			child->PropagateActiveStateToChildren();
-		}
+		PropagateActiveStateToChildren();
 	}
 
 	void GameObject::SetParent(ObjectHandle<GameObject> newParent)

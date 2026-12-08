@@ -39,6 +39,9 @@ namespace DF2D::Engine
 
 	void RigidBody2D::OnGameObjectActiveStateChangedHandler(const ObjectHandle<GameObject>& obj, bool isActive)
 	{
+		if (coroutineScheduler == nullptr)
+			return;
+
 		coroutineScheduler->StartCoroutine(SetEnabled(isActive));
 	}
 
