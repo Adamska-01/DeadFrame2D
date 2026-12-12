@@ -9,7 +9,11 @@
 					"valueType": "Vector2",
 					"processors": [
 						{
-							"kind": "Normalize"
+							"kind": "Deadzone",
+							"settings": { "threshold": 0.2 }
+						},
+						{
+							"kind": "ClampMagnitude"
 						}
 					]
 				},
@@ -22,6 +26,27 @@
 					"name": "Pause",
 					"type": "Button",
 					"valueType": "Bool"
+				},
+				{
+					"name": "Look",
+					"type": "Value",
+					"valueType": "Vector2",
+					"processors": [
+						{
+							"kind": "Invert",
+							"settings": { "invertX": false, "invertY": true }
+						},
+						{
+							"kind": "Deadzone",
+							"settings": { "threshold": 0.15 }
+						}
+					]
+				},
+				{
+					// Where the mouse pointer is, in window pixels with y growing downwards.
+					"name": "Point",
+					"type": "Value",
+					"valueType": "Vector2"
 				}
 			],
 			"bindings": [
@@ -72,6 +97,22 @@
 					}
 				},
 
+				{
+					"name": "Move_ControllerLeftStick",
+					"action": "Move",
+					"input": {
+						"inputDeviceType": "Controller",
+						"bindingType": "Composite2D",
+						"controlType": "Analog",
+						"value": {
+							"up": "LeftStickUp",
+							"down": "LeftStickDown",
+							"left": "LeftStickLeft",
+							"right": "LeftStickRight"
+						}
+					}
+				},
+
 				/* JUMP */
 				{
 					"name": "Jump_Keyboard",
@@ -113,6 +154,36 @@
 						"bindingType": "Simple",
 						"controlType": "Digital",
 						"value": "Start"
+					}
+				},
+
+				/* LOOK */
+				{
+					"name": "Look_ControllerRightStick",
+					"action": "Look",
+					"input": {
+						"inputDeviceType": "Controller",
+						"bindingType": "Axis2D",
+						"controlType": "Analog",
+						"value": {
+							"x": "RightStickX",
+							"y": "RightStickY"
+						}
+					}
+				},
+
+				/* POINT */
+				{
+					"name": "Point_Mouse",
+					"action": "Point",
+					"input": {
+						"inputDeviceType": "Mouse",
+						"bindingType": "Axis2D",
+						"controlType": "Analog",
+						"value": {
+							"x": "PositionX",
+							"y": "PositionY"
+						}
 					}
 				}
 			]
