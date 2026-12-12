@@ -6,8 +6,14 @@ namespace DF2D::Factories
 {
 	class DF2D_API InvertProcessor final : public IInputProcessor
 	{
+	private:
+		bool invertX;
+
+		bool invertY;
+
+
 	public:
-		InvertProcessor() = default;
+		InvertProcessor(bool invertX = true, bool invertY = true);
 
 
 		Models::ProcessorType GetType() const override;

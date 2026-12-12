@@ -7,6 +7,13 @@ namespace DF2D::Factories
 	using namespace DF2D::Models;
 
 
+	InvertProcessor::InvertProcessor(const bool invertX, const bool invertY)
+		: invertX(invertX),
+		invertY(invertY)
+	{
+	}
+
+
 	ProcessorType InvertProcessor::GetType() const
 	{
 		return ProcessorType::INVERT;
@@ -19,7 +26,14 @@ namespace DF2D::Factories
 
 	void InvertProcessor::Process(Vector2F& value) const
 	{
-		value.x = -value.x;
-		value.y = -value.y;
+		if (invertX)
+		{
+			value.x = -value.x;
+		}
+
+		if (invertY)
+		{
+			value.y = -value.y;
+		}
 	}
 }
