@@ -201,11 +201,14 @@ namespace DF2D::Core
 
 	void InputActionResolver::RemoveUser(InputUserID userID)
 	{
-		if (auto it = activeActions.find(userID); it != activeActions.end())
+		if (auto it = runtimeActionMaps.find(userID); it != runtimeActionMaps.end())
 		{
-			for (auto* action : it->second)
+			for (auto& map : it->second.maps)
 			{
-				callableActions.erase(action);
+				for (auto& action : map->GetActions())
+				{
+					callableActions.erase(&action);
+				}
 			}
 		}
 

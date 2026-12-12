@@ -336,6 +336,25 @@ TEST_CASE("RemoveUser drops the user's runtime state")
 }
 
 
+// A scene change destroys its user while the key that caused it is often still down
+TEST_CASE("RemoveUser while an action is held leaves nothing to call on later frames")
+{
+	ResolverFixture fx;
+
+	fx.device.SetButton(JUMP_KEY, 1.0f);
+	fx.Frame({ JUMP_KEY });
+
+	// A held key reports nothing new, so the action is no longer among this frame's active ones
+	fx.Frame({});
+
+	fx.resolver.RemoveUser(USER);
+
+	fx.Frame({});
+
+	CHECK_FALSE(fx.resolver.GetActionState(USER, "Jump").has_value());
+}
+
+
 TEST_CASE("Registering with an invalid listener handle is rejected")
 {
 	ResolverFixture fx;
