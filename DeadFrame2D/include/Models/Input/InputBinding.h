@@ -1,4 +1,5 @@
 #pragma once
+#include "Models/Input/ActionMap/Bindings/Types/Axis2D.h"
 #include "Models/Input/ActionMap/Bindings/Types/Composite1D.h"
 #include "Models/Input/ActionMap/Bindings/Types/Composite2D.h"
 #include "Models/Input/ActionMap/Types/BindingType.h"
@@ -25,7 +26,8 @@ namespace DF2D::Models
 		std::variant<
 			int,
 			Composite1D,
-			Composite2D> value;
+			Composite2D,
+			Axis2D> value;
 	};
 
 
@@ -85,6 +87,14 @@ namespace DF2D::Models
 						{ "down",  toJsonString(v.down) },
 						{ "left",  toJsonString(v.left) },
 						{ "right", toJsonString(v.right) }
+					};
+				}
+				else if constexpr (std::is_same_v<T, Axis2D>)
+				{
+					j["value"] =
+					{
+						{ "x", toJsonString(v.x) },
+						{ "y", toJsonString(v.y) }
 					};
 				}
 			}, 
@@ -154,6 +164,18 @@ namespace DF2D::Models
 				.down = parseJsonString(obj.at("down")),
 				.left = parseJsonString(obj.at("left")),
 				.right = parseJsonString(obj.at("right"))
+			};
+			break;
+		}
+
+		case BindingType::AXIS_2D:
+		{
+			const auto& obj = j.at("value");
+
+			inputBinding.value = Axis2D
+			{
+				.x = parseJsonString(obj.at("x")),
+				.y = parseJsonString(obj.at("y"))
 			};
 			break;
 		}

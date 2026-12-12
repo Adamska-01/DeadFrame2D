@@ -14,7 +14,9 @@ namespace DF2D::Models
 
 		NORMALIZE,
 
-		CLAMP
+		CLAMP,
+
+		CLAMP_MAGNITUDE
 	};
 
 
@@ -24,6 +26,7 @@ namespace DF2D::Models
 		{ ProcessorType::SCALE, "Scale" },
 		{ ProcessorType::INVERT, "Invert" },
 		{ ProcessorType::NORMALIZE, "Normalize" },
-		{ ProcessorType::CLAMP, "Clamp" }
+		{ ProcessorType::CLAMP, "Clamp" },
+		{ ProcessorType::CLAMP_MAGNITUDE, "ClampMagnitude" }
 	});
 }

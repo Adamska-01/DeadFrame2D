@@ -11,6 +11,8 @@ namespace DF2D::Models
 		COMPOSITE_2D,
 
 		COMPOSITE_1D,
+
+		AXIS_2D,
 	};
 
 
@@ -19,5 +21,6 @@ namespace DF2D::Models
 		{ BindingType::SIMPLE, "Simple" },
 		{ BindingType::COMPOSITE_2D, "Composite2D" },
 		{ BindingType::COMPOSITE_1D, "Composite1D" },
+		{ BindingType::AXIS_2D, "Axis2D" },
 	});
 }

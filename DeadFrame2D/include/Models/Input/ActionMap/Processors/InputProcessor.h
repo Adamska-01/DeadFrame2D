@@ -1,4 +1,5 @@
 #pragma once
+#include "Models/Input/ActionMap/Processors/Settings/ClampMagnitudeProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/ClampProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/DeadzoneProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/InvertProcessorSettings.h"
@@ -20,7 +21,8 @@ namespace DF2D::Models
 			DeadzoneProcessorSettings,
 			InvertProcessorSettings,
 			NormalizeProcessorSettings,
-			ScaleProcessorSettings> settings;
+			ScaleProcessorSettings,
+			ClampMagnitudeProcessorSettings> settings;
 	};
 
 
@@ -43,6 +45,14 @@ namespace DF2D::Models
 				else if constexpr (std::is_same_v<T, ScaleProcessorSettings>)
 				{
 					j["settings"] = { { "factor", arg.factor } };
+				}
+				else if constexpr (std::is_same_v<T, InvertProcessorSettings>)
+				{
+					j["settings"] = arg;
+				}
+				else if constexpr (std::is_same_v<T, ClampMagnitudeProcessorSettings>)
+				{
+					j["settings"] = arg;
 				}
 			},
 			p.settings);
@@ -77,7 +87,11 @@ namespace DF2D::Models
 		}
 
 		case ProcessorType::INVERT:
-			p.settings = InvertProcessorSettings();
+			p.settings = j.contains("settings") ? j.at("settings").get<InvertProcessorSettings>() : InvertProcessorSettings{};
+			break;
+
+		case ProcessorType::CLAMP_MAGNITUDE:
+			p.settings = j.contains("settings") ? j.at("settings").get<ClampMagnitudeProcessorSettings>() : ClampMagnitudeProcessorSettings{};
 			break;
 
 		case ProcessorType::NORMALIZE:
