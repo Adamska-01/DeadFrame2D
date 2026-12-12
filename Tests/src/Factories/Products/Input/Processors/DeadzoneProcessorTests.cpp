@@ -63,15 +63,53 @@ TEST_CASE("Process is continuous at the threshold boundary")
 }
 
 
-TEST_CASE("Process zeroes each vector component independently inside the threshold")
+TEST_CASE("Process zeroes a vector whose length is inside the threshold")
 {
 	auto processor = DeadzoneProcessor(0.2f);
-	auto value = Vector2F(0.1f, 0.6f);
+	auto inside = Vector2F(0.1f, 0.1f);
+
+	processor.Process(inside);
+
+	CHECK(inside == Vector2F::Zero);
+}
+
+
+TEST_CASE("Process dead region is a circle, not a square")
+{
+	auto processor = DeadzoneProcessor(0.2f);
+	auto diagonal = Vector2F(0.15f, 0.15f);
+
+	processor.Process(diagonal);
+
+	// Each component alone is under the threshold, but the stick is 0.212 from centre so it counts
+	CHECK(diagonal.Magnitude() > 0.0f);
+	CHECK(diagonal.x == doctest::Approx(diagonal.y));
+}
+
+
+TEST_CASE("Process keeps the direction of a vector and rescales its length")
+{
+	auto processor = DeadzoneProcessor(0.2f);
+	auto value = Vector2F(0.3f, 0.9f);
 
 	processor.Process(value);
 
-	CHECK(value.x == doctest::Approx(0.0f));
-	CHECK(value.y == doctest::Approx((0.6f - 0.2f) / (1.0f - 0.2f)));
+	auto length = Vector2F(0.3f, 0.9f).Magnitude();
+	auto expectedLength = (length - 0.2f) / (1.0f - 0.2f);
+
+	CHECK(value.Magnitude() == doctest::Approx(expectedLength));
+	CHECK(value.y / value.x == doctest::Approx(3.0f));
+}
+
+
+TEST_CASE("Process leaves a full push at full length")
+{
+	auto processor = DeadzoneProcessor(0.2f);
+	auto value = Vector2F(0.0f, 1.0f);
+
+	processor.Process(value);
+
+	CHECK(value.Magnitude() == doctest::Approx(1.0f));
 }
 
 

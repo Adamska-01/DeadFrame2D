@@ -1,4 +1,5 @@
 #include "Factories/Concretions/Input/Processors/InputProcessorFactory.h"
+#include "Factories/Products/Input/Processors/ClampMagnitudeProcessor.h"
 #include "Factories/Products/Input/Processors/ClampProcessor.h"
 #include "Factories/Products/Input/Processors/DeadzoneProcessor.h"
 #include "Factories/Products/Input/Processors/InvertProcessor.h"
@@ -79,6 +80,43 @@ TEST_CASE("Builds an InvertProcessor")
 	REQUIRE(processor != nullptr);
 	CHECK(processor->GetType() == ProcessorType::INVERT);
 	CHECK(dynamic_cast<InvertProcessor*>(processor.get()) != nullptr);
+}
+
+
+TEST_CASE("Builds a ClampMagnitudeProcessor with its limit")
+{
+	auto model = InputProcessor
+	{
+		.kind = ProcessorType::CLAMP_MAGNITUDE,
+		.settings = ClampMagnitudeProcessorSettings{ 2.0f }
+	};
+
+	auto processor = InputProcessorFactory().CreateProduct(model);
+
+	REQUIRE(processor != nullptr);
+	CHECK(processor->GetType() == ProcessorType::CLAMP_MAGNITUDE);
+
+	auto* clamp = dynamic_cast<ClampMagnitudeProcessor*>(processor.get());
+
+	REQUIRE(clamp != nullptr);
+	CHECK(clamp->GetMax() == doctest::Approx(2.0f));
+}
+
+
+TEST_CASE("Builds an InvertProcessor that honours its axis flags")
+{
+	auto model = InputProcessor
+	{
+		.kind = ProcessorType::INVERT,
+		.settings = InvertProcessorSettings{ .invertX = false, .invertY = true }
+	};
+
+	auto processor = InputProcessorFactory().CreateProduct(model);
+	auto value = DF2D::Core::Vector2F(1.0f, 1.0f);
+
+	processor->Process(value);
+
+	CHECK(value == DF2D::Core::Vector2F(1.0f, -1.0f));
 }
 
 

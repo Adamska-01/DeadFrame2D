@@ -32,6 +32,18 @@ namespace
 
 	constexpr int MENU_BUTTON = static_cast<int>(ControllerButtonCode::START);
 
+	constexpr int STICK_X = static_cast<int>(ControllerAxisCode::RIGHT_STICK_X);
+
+	constexpr int STICK_Y = static_cast<int>(ControllerAxisCode::RIGHT_STICK_Y);
+
+	constexpr int STICK_UP = static_cast<int>(ControllerAxisCode::LEFT_STICK_UP);
+
+	constexpr int STICK_DOWN = static_cast<int>(ControllerAxisCode::LEFT_STICK_DOWN);
+
+	constexpr int STICK_LEFT = static_cast<int>(ControllerAxisCode::LEFT_STICK_LEFT);
+
+	constexpr int STICK_RIGHT = static_cast<int>(ControllerAxisCode::LEFT_STICK_RIGHT);
+
 
 	InputActionMapBucket MakeBucket()
 	{
@@ -44,7 +56,9 @@ namespace
 				InputAction{ .name = "Move", .valueType = ValueType::FLOAT },
 				InputAction{ .name = "Look", .valueType = ValueType::VECTOR2 },
 				InputAction{ .name = "Fire", .valueType = ValueType::BOOL },
-				InputAction{ .name = "Menu", .valueType = ValueType::BOOL }
+				InputAction{ .name = "Menu", .valueType = ValueType::BOOL },
+				InputAction{ .name = "Aim", .valueType = ValueType::VECTOR2 },
+				InputAction{ .name = "Steer", .valueType = ValueType::VECTOR2 }
 			},
 			.bindings =
 			{
@@ -107,6 +121,30 @@ namespace
 						.controlType = InputControlType::DIGITAL,
 						.value = MENU_BUTTON
 					}
+				},
+				Binding
+				{
+					.name = "AimStick",
+					.action = "Aim",
+					.input = InputBinding
+					{
+						.inputDeviceType = InputDeviceType::CONTROLLER,
+						.bindingType = BindingType::AXIS_2D,
+						.controlType = InputControlType::ANALOG,
+						.value = Axis2D{ .x = STICK_X, .y = STICK_Y }
+					}
+				},
+				Binding
+				{
+					.name = "SteerHalfAxes",
+					.action = "Steer",
+					.input = InputBinding
+					{
+						.inputDeviceType = InputDeviceType::CONTROLLER,
+						.bindingType = BindingType::COMPOSITE_2D,
+						.controlType = InputControlType::ANALOG,
+						.value = Composite2D{ .up = STICK_UP, .down = STICK_DOWN, .left = STICK_LEFT, .right = STICK_RIGHT }
+					}
 				}
 			}
 		};
@@ -134,6 +172,23 @@ namespace
 
 			resolver.AddUser(USER);
 			resolver.EnableActionMap(USER, "Default");
+		}
+
+
+		// The same for axes: the controls named are reported as analog
+		void AnalogFrame(const std::vector<int>& activeControls)
+		{
+			IInputFrameLifecycle& lifecycle = resolver;
+			IInputActionHandler& handler = resolver;
+
+			lifecycle.BeginFrame();
+
+			for (auto control : activeControls)
+			{
+				handler.ProcessBinding(device, InputControlType::ANALOG, control);
+			}
+
+			lifecycle.PreUpdate();
 		}
 
 
@@ -333,6 +388,118 @@ TEST_CASE("RemoveUser drops the user's runtime state")
 
 	CHECK_FALSE(fx.resolver.GetActionState(USER, "Jump").has_value());
 	CHECK(fx.resolver.EnableActionMap(USER, "Default") == false);
+}
+
+
+TEST_CASE("Axis2D resolves two axes into one vector exactly as the device reports them")
+{
+	ResolverFixture fx;
+	fx.device.type = InputDeviceType::CONTROLLER;
+
+	// Pushed right and up: raw y is negative for up, and the binding does not change that
+	fx.device.SetAxis(STICK_X, 0.5f);
+	fx.device.SetAxis(STICK_Y, -0.75f);
+	fx.AnalogFrame({ STICK_X, STICK_Y });
+
+	auto view = fx.resolver.GetActionState(USER, "Aim");
+
+	REQUIRE(view.has_value());
+
+	auto value = view->ReadValue<Vector2F>();
+
+	CHECK(value.x == doctest::Approx(0.5f));
+	CHECK(value.y == doctest::Approx(-0.75f));
+	CHECK(view->IsStarted());
+}
+
+
+TEST_CASE("Axis2D keeps the stick's magnitude and cancels at rest")
+{
+	ResolverFixture fx;
+	fx.device.type = InputDeviceType::CONTROLLER;
+
+	fx.device.SetAxis(STICK_X, 0.2f);
+	fx.AnalogFrame({ STICK_X });
+
+	auto view = fx.resolver.GetActionState(USER, "Aim");
+
+	REQUIRE(view.has_value());
+	CHECK(view->ReadValue<Vector2F>().Magnitude() == doctest::Approx(0.2f));
+
+	fx.device.SetAxis(STICK_X, 0.0f);
+	fx.AnalogFrame({ STICK_X });
+
+	view = fx.resolver.GetActionState(USER, "Aim");
+
+	REQUIRE(view.has_value());
+	CHECK(view->IsCancelled());
+}
+
+
+TEST_CASE("An action started by a single report keeps its value while nothing new comes in")
+{
+	ResolverFixture fx;
+	fx.device.type = InputDeviceType::CONTROLLER;
+
+	// A device only reports a change: the stick is pushed once and then simply stays there
+	fx.device.SetAxis(STICK_X, 0.6f);
+	fx.AnalogFrame({ STICK_X });
+
+	auto view = fx.resolver.GetActionState(USER, "Aim");
+
+	REQUIRE(view.has_value());
+	CHECK(view->IsStarted());
+
+	for (auto frame = 0; frame < 3; ++frame)
+	{
+		fx.AnalogFrame({});
+
+		view = fx.resolver.GetActionState(USER, "Aim");
+
+		REQUIRE(view.has_value());
+		CHECK(view->IsPerformed());
+		CHECK(view->ReadValue<Vector2F>().x == doctest::Approx(0.6f));
+	}
+}
+
+
+TEST_CASE("An action that kept its value is still cancelled by a report of rest")
+{
+	ResolverFixture fx;
+	fx.device.type = InputDeviceType::CONTROLLER;
+
+	fx.device.SetAxis(STICK_X, 0.6f);
+	fx.AnalogFrame({ STICK_X });
+	fx.AnalogFrame({});
+
+	fx.device.SetAxis(STICK_X, 0.0f);
+	fx.AnalogFrame({ STICK_X });
+
+	auto view = fx.resolver.GetActionState(USER, "Aim");
+
+	REQUIRE(view.has_value());
+	CHECK(view->IsCancelled());
+}
+
+
+TEST_CASE("Half axes feed a composite the way keys do")
+{
+	ResolverFixture fx;
+	fx.device.type = InputDeviceType::CONTROLLER;
+
+	// Stick pushed up-left: the half axes for those two sides read, the others read 0
+	fx.device.SetAxis(STICK_UP, 0.5f);
+	fx.device.SetAxis(STICK_LEFT, 0.25f);
+	fx.AnalogFrame({ STICK_UP, STICK_LEFT });
+
+	auto view = fx.resolver.GetActionState(USER, "Steer");
+
+	REQUIRE(view.has_value());
+
+	auto value = view->ReadValue<Vector2F>();
+
+	CHECK(value.x == doctest::Approx(-0.25f));
+	CHECK(value.y == doctest::Approx(0.5f));
 }
 
 

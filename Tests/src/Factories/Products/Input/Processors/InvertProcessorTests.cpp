@@ -40,6 +40,39 @@ TEST_CASE("Process negates both vector components")
 }
 
 
+TEST_CASE("Process flips only y when invertX is off")
+{
+	auto processor = InvertProcessor(false, true);
+	auto value = Vector2F(3.0f, -4.0f);
+
+	processor.Process(value);
+
+	CHECK(value == Vector2F(3.0f, 4.0f));
+}
+
+
+TEST_CASE("Process flips only x when invertY is off")
+{
+	auto processor = InvertProcessor(true, false);
+	auto value = Vector2F(3.0f, -4.0f);
+
+	processor.Process(value);
+
+	CHECK(value == Vector2F(-3.0f, -4.0f));
+}
+
+
+TEST_CASE("Process always flips a float, whatever the vector flags say")
+{
+	auto processor = InvertProcessor(false, false);
+	auto value = 2.0f;
+
+	processor.Process(value);
+
+	CHECK(value == doctest::Approx(-2.0f));
+}
+
+
 TEST_CASE("Process is its own inverse")
 {
 	auto processor = InvertProcessor();

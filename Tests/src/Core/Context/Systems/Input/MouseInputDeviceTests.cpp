@@ -137,6 +137,19 @@ TEST_CASE("Motion notifies the action handler per axis")
 }
 
 
+TEST_CASE("Motion also notifies the action handler for the pointer position")
+{
+	MockInputActionHandler handler;
+	MouseInputDevice mouse(&handler);
+	InputDevice& device = mouse;
+
+	device.HandleEvent(MouseMoveEvent{ { 10.0f, 20.0f }, { 4.0f, 7.0f } });
+
+	CHECK(handler.CountCallsFor(static_cast<int>(MouseAxisCode::POSITION_X)) == 1);
+	CHECK(handler.CountCallsFor(static_cast<int>(MouseAxisCode::POSITION_Y)) == 1);
+}
+
+
 TEST_CASE("Non-mouse events are not consumed")
 {
 	MockInputActionHandler handler;

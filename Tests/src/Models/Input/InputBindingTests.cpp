@@ -105,6 +105,59 @@ TEST_CASE("Composite2D keyboard binding round-trips through JSON")
 }
 
 
+TEST_CASE("Axis2D controller binding round-trips through JSON")
+{
+	InputBinding binding;
+	binding.inputDeviceType = InputDeviceType::CONTROLLER;
+	binding.bindingType = BindingType::AXIS_2D;
+	binding.controlType = InputControlType::ANALOG;
+	binding.value = Axis2D
+	{
+		static_cast<int>(ControllerAxisCode::RIGHT_STICK_X),
+		static_cast<int>(ControllerAxisCode::RIGHT_STICK_Y)
+	};
+
+	nlohmann::json j = binding;
+
+	CHECK(j["bindingType"] == "Axis2D");
+	CHECK(j["value"]["x"] == "RightStickX");
+	CHECK(j["value"]["y"] == "RightStickY");
+
+	InputBinding parsed = j.get<InputBinding>();
+
+	REQUIRE(std::holds_alternative<Axis2D>(parsed.value));
+
+	auto axes = std::get<Axis2D>(parsed.value);
+
+	CHECK(static_cast<ControllerAxisCode>(axes.x) == ControllerAxisCode::RIGHT_STICK_X);
+	CHECK(static_cast<ControllerAxisCode>(axes.y) == ControllerAxisCode::RIGHT_STICK_Y);
+}
+
+
+TEST_CASE("Half-axis controls are named in JSON and parse inside a composite")
+{
+	auto j = nlohmann::json::parse(R"({
+		"inputDeviceType": "Controller",
+		"bindingType": "Composite2D",
+		"controlType": "Analog",
+		"value": { "up": "LeftStickUp", "down": "LeftStickDown", "left": "LeftStickLeft", "right": "LeftStickRight" }
+	})");
+
+	InputBinding parsed = j.get<InputBinding>();
+
+	REQUIRE(std::holds_alternative<Composite2D>(parsed.value));
+
+	auto composite = std::get<Composite2D>(parsed.value);
+
+	CHECK(static_cast<ControllerAxisCode>(composite.up) == ControllerAxisCode::LEFT_STICK_UP);
+	CHECK(static_cast<ControllerAxisCode>(composite.down) == ControllerAxisCode::LEFT_STICK_DOWN);
+	CHECK(static_cast<ControllerAxisCode>(composite.left) == ControllerAxisCode::LEFT_STICK_LEFT);
+	CHECK(static_cast<ControllerAxisCode>(composite.right) == ControllerAxisCode::LEFT_STICK_RIGHT);
+
+	CHECK(nlohmann::json(parsed)["value"]["up"] == "LeftStickUp");
+}
+
+
 TEST_CASE("from_json throws when 'value' is missing")
 {
 	nlohmann::json j =

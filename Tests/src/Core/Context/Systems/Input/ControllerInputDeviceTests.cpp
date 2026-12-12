@@ -89,6 +89,65 @@ TEST_CASE("Axis returning to rest is released")
 }
 
 
+TEST_CASE("A stick axis also drives its two half axes")
+{
+	MockInputActionHandler handler;
+	ControllerInputDevice controller(3, "Test Pad", &handler);
+	InputDevice& device = controller;
+
+	// Raw y grows downwards, so pushing the stick up is a negative value
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_STICK_Y, -0.6f });
+
+	auto up = controller.GetAxisState(ControllerAxisCode::LEFT_STICK_UP);
+	auto down = controller.GetAxisState(ControllerAxisCode::LEFT_STICK_DOWN);
+
+	CHECK(up.value == doctest::Approx(0.6f));
+	CHECK(up.pressed == true);
+	CHECK(down.value == doctest::Approx(0.0f));
+	CHECK(down.held == false);
+
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_STICK_X, 0.5f });
+
+	CHECK(controller.GetAxisState(ControllerAxisCode::LEFT_STICK_RIGHT).value == doctest::Approx(0.5f));
+	CHECK(controller.GetAxisState(ControllerAxisCode::LEFT_STICK_LEFT).value == doctest::Approx(0.0f));
+
+	// The right stick has its own halves, untouched by the left
+	CHECK(controller.GetAxisState(ControllerAxisCode::RIGHT_STICK_UP).value == doctest::Approx(0.0f));
+	CHECK(controller.GetAxisState(ControllerAxisCode::RIGHT_STICK_RIGHT).value == doctest::Approx(0.0f));
+}
+
+
+TEST_CASE("Crossing the centre hands a half axis over to its opposite")
+{
+	MockInputActionHandler handler;
+	ControllerInputDevice controller(3, "Test Pad", &handler);
+	InputDevice& device = controller;
+
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::RIGHT_STICK_X, 0.8f });
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::RIGHT_STICK_X, -0.4f });
+
+	auto right = controller.GetAxisState(ControllerAxisCode::RIGHT_STICK_RIGHT);
+	auto left = controller.GetAxisState(ControllerAxisCode::RIGHT_STICK_LEFT);
+
+	CHECK(right.released == true);
+	CHECK(right.value == doctest::Approx(0.0f));
+	CHECK(left.pressed == true);
+	CHECK(left.value == doctest::Approx(0.4f));
+}
+
+
+TEST_CASE("Half axes are derived, so an event naming one is ignored")
+{
+	MockInputActionHandler handler;
+	ControllerInputDevice controller(3, "Test Pad", &handler);
+	InputDevice& device = controller;
+
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_STICK_UP, 1.0f });
+
+	CHECK(controller.GetAxisState(ControllerAxisCode::LEFT_STICK_UP).value == doctest::Approx(0.0f));
+}
+
+
 TEST_CASE("Events for other device ids are not consumed")
 {
 	MockInputActionHandler handler;
@@ -122,12 +181,33 @@ TEST_CASE("Notifies the action handler for buttons and axes")
 	InputDevice& device = controller;
 
 	device.HandleEvent(ControllerButtonEvent{ 3, ControllerButtonCode::A, true });
-	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_STICK_X, 0.5f });
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_TRIGGER, 0.5f });
 
 	REQUIRE(handler.calls.size() == 2);
 	CHECK(handler.calls[0].controlType == InputControlType::DIGITAL);
 	CHECK(handler.calls[1].controlType == InputControlType::ANALOG);
 	CHECK(handler.calls[1].deviceID == 3);
+}
+
+
+TEST_CASE("A stick axis notifies the action handler for the axis and for each half")
+{
+	MockInputActionHandler handler;
+	ControllerInputDevice controller(3, "Test Pad", &handler);
+	InputDevice& device = controller;
+
+	device.HandleEvent(ControllerAxisEvent{ 3, ControllerAxisCode::LEFT_STICK_X, 0.5f });
+
+	REQUIRE(handler.calls.size() == 3);
+
+	for (const auto& call : handler.calls)
+	{
+		CHECK(call.controlType == InputControlType::ANALOG);
+	}
+
+	CHECK(handler.calls[0].controlID == static_cast<int>(ControllerAxisCode::LEFT_STICK_X));
+	CHECK(handler.calls[1].controlID == static_cast<int>(ControllerAxisCode::LEFT_STICK_LEFT));
+	CHECK(handler.calls[2].controlID == static_cast<int>(ControllerAxisCode::LEFT_STICK_RIGHT));
 }
 
 
