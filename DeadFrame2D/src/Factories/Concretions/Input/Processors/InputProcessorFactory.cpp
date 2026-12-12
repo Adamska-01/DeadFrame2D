@@ -1,9 +1,11 @@
 #include "Factories/Concretions/Input/Processors/InputProcessorFactory.h"
+#include "Factories/Products/Input/Processors/ClampMagnitudeProcessor.h"
 #include "Factories/Products/Input/Processors/ClampProcessor.h"
 #include "Factories/Products/Input/Processors/DeadzoneProcessor.h"
 #include "Factories/Products/Input/Processors/InvertProcessor.h"
 #include "Factories/Products/Input/Processors/NormalizeProcessor.h"
 #include "Factories/Products/Input/Processors/ScaleProcessor.h"
+#include "Models/Input/ActionMap/Processors/Settings/ClampMagnitudeProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/ClampProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/DeadzoneProcessorSettings.h"
 #include "Models/Input/ActionMap/Processors/Settings/InvertProcessorSettings.h"
@@ -46,7 +48,28 @@ namespace DF2D::Factories
 		}
 
 		case ProcessorType::INVERT:
+		{
+			if (std::holds_alternative<InvertProcessorSettings>(inputProcessorModel.settings))
+			{
+				const auto& p = std::get<InvertProcessorSettings>(inputProcessorModel.settings);
+
+				return std::make_unique<InvertProcessor>(p.invertX, p.invertY);
+			}
+
 			return std::make_unique<InvertProcessor>();
+		}
+
+		case ProcessorType::CLAMP_MAGNITUDE:
+		{
+			if (std::holds_alternative<ClampMagnitudeProcessorSettings>(inputProcessorModel.settings))
+			{
+				const auto& p = std::get<ClampMagnitudeProcessorSettings>(inputProcessorModel.settings);
+
+				return std::make_unique<ClampMagnitudeProcessor>(p.max);
+			}
+
+			return std::make_unique<ClampMagnitudeProcessor>();
+		}
 
 		case ProcessorType::NORMALIZE:
 			return std::make_unique<NormalizeProcessor>();

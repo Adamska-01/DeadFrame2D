@@ -33,27 +33,16 @@ namespace DF2D::Factories
 
 	void DeadzoneProcessor::Process(Vector2F& value) const
 	{
-		if (std::abs(value.x) < threshold)
-		{
-			value.x = 0.0f;
-		}
-		else
-		{
-			const auto sign = (value.x > 0.0f) ? 1.0f : -1.0f;
+		// Radial: the dead region is a circle, so a stick pushed diagonally keeps its direction
+		auto length = value.Magnitude();
 
-			value.x = (value.x - sign * threshold) / (1.0f - threshold);
+		if (length < threshold)
+		{
+			value = Vector2F::Zero;
+			return;
 		}
 
-		if (std::abs(value.y) < threshold)
-		{
-			value.y = 0.0f;
-		}
-		else
-		{
-			const auto sign = (value.y > 0.0f) ? 1.0f : -1.0f;
-
-			value.y = (value.y - sign * threshold) / (1.0f - threshold);
-		}
+		value = value * (((length - threshold) / (1.0f - threshold)) / length);
 	}
 
 	float DeadzoneProcessor::GetThreshold() const
