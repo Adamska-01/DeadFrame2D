@@ -49,7 +49,7 @@ namespace DF2D::Core
 	{
 		previousValue = value;
 
-		auto isHeld = phase == ActionPhase::PERFORMED;
+		auto isHeld = phase == ActionPhase::PERFORMED || phase == ActionPhase::STARTED;
 
 		if (std::holds_alternative<bool>(value))
 		{
@@ -67,7 +67,7 @@ namespace DF2D::Core
 			pendingValue = Vector2F::Zero;
 		}
 
-		phase = isHeld ? phase : ActionPhase::WAITING;
+		phase = isHeld ? ActionPhase::PERFORMED : ActionPhase::WAITING;
 
 		isValuePending = false;
 	}

@@ -1,6 +1,8 @@
 #include "Constants/Input/InputConstants.h"
 #include "Core/Context/Systems/Input/Actions/Abstractions/IInputActionHandler.h"
 #include "Core/Context/Systems/Input/Devices/DeviceTypes/ControllerInputDevice.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 
@@ -139,23 +141,57 @@ namespace DF2D::Core
 	{
 		auto controlID = static_cast<int>(axis);
 
-		if (controlID < 0 || controlID >= static_cast<int>(axisStates.size()))
+		// Ignore derived half-axis events; only physical axes are handled here.
+		if (controlID < 0 || controlID > static_cast<int>(ControllerAxisCode::RIGHT_TRIGGER))
 			return;
 
-		auto isHeldNow = std::fabs(normalizedValue) >= InputConstants::ANALOG_PRESS_THRESHOLD;
+		std::array<int, 3> changed{ controlID, -1, -1 };
+
+		WriteAxis(controlID, normalizedValue);
+
+		auto isLeft = axis == ControllerAxisCode::LEFT_STICK_X || axis == ControllerAxisCode::LEFT_STICK_Y;
+		auto isRight = axis == ControllerAxisCode::RIGHT_STICK_X || axis == ControllerAxisCode::RIGHT_STICK_Y;
+
+		if (isLeft || isRight)
+		{
+			auto isHorizontal = axis == ControllerAxisCode::LEFT_STICK_X || axis == ControllerAxisCode::RIGHT_STICK_X;
+
+			auto first = static_cast<int>(isLeft
+				? (isHorizontal ? ControllerAxisCode::LEFT_STICK_LEFT : ControllerAxisCode::LEFT_STICK_UP)
+				: (isHorizontal ? ControllerAxisCode::RIGHT_STICK_LEFT : ControllerAxisCode::RIGHT_STICK_UP));
+
+			// Split the axis into negative and positive half-axis values.
+			WriteAxis(first, std::max(0.0f, -normalizedValue));
+			WriteAxis(first + 1, std::max(0.0f, normalizedValue));
+
+			changed[1] = first;
+			changed[2] = first + 1;
+		}
+
+		// Process bindings after all related values have been updated.
+		for (auto id : changed)
+		{
+			if (id < 0)
+				continue;
+
+			actionHandler->ProcessBinding(*this, InputControlType::ANALOG, id);
+		}
+	}
+
+	void ControllerInputDevice::WriteAxis(int controlID, float value)
+	{
+		auto isHeldNow = std::fabs(value) >= InputConstants::ANALOG_PRESS_THRESHOLD;
 
 		auto& state = axisStates[controlID];
 
 		auto wasHeld = state.held;
 
-		state.value = normalizedValue;
+		state.value = value;
 		state.held = isHeldNow;
 		state.pressed = !wasHeld && isHeldNow;
 		state.released = wasHeld && !isHeldNow;
 
 		activeAxes.insert(controlID);
-
-		actionHandler->ProcessBinding(*this, InputControlType::ANALOG, controlID);
 	}
 
 	InputControlState ControllerInputDevice::GetButtonState(int buttonID) const

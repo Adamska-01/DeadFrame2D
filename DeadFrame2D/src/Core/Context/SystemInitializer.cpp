@@ -34,7 +34,10 @@ namespace DF2D::Core
 
 		auto graphicsBackends = GraphicsBackendFactory().CreateProduct(config.window, config.rendering, eventDispatcher);
 
-		auto actionMapBucket = JsonSerializer::DeserializeFromFile<InputActionMapBucket>(Paths::Files::INPUT_CONTROLS);
+		// The application may have changed the maps after they were loaded, so they are checked here, where they are used
+		auto actionMapBucket = config.inputActionMaps;
+
+		actionMapBucket.Validate();
 
 		auto* textureManager = new TextureManager(std::move(graphicsBackends.textureBackend));
 

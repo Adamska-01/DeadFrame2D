@@ -21,15 +21,13 @@ namespace DF2D::Core
 	using namespace DF2D::Utilities;
 
 
-	DeadFrameRuntime::DeadFrameRuntime()
+	DeadFrameRuntime::DeadFrameRuntime(SystemConfig config)
 	{
-		auto systemConfig = SystemConfig::LoadFromFiles();
-
-		serviceInitializer = std::make_unique<ServiceInitializer>(systemConfig);
+		serviceInitializer = std::make_unique<ServiceInitializer>(config);
 
 		auto serviceCtx = serviceInitializer->GetServiceContext();
 
-		systemInitializer = std::make_unique<SystemInitializer>(systemConfig, serviceCtx);
+		systemInitializer = std::make_unique<SystemInitializer>(std::move(config), serviceCtx);
 
 		auto coreCtx = systemInitializer->GetCoreContext();
 

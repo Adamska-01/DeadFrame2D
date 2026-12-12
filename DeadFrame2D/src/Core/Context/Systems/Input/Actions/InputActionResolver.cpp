@@ -22,8 +22,13 @@ namespace DF2D::Core
 	{
 	}
 
-	bool InputActionResolver::IsCapturedBy(const InputDevice& device, int controlID)
+	bool InputActionResolver::IsCapturedBy(const InputDevice& device, InputControlType inputControlType, int controlID)
 	{
+		// The UI blocks clicks and key presses meant for it, but not axes: the pointer
+		// position must keep updating while the mouse is over the UI.
+		if (inputControlType != InputControlType::DIGITAL)
+			return false;
+
 		switch (device.Type())
 		{
 		case InputDeviceType::MOUSE:
@@ -178,6 +183,32 @@ namespace DF2D::Core
 		}
 	}
 
+	void InputActionResolver::ResolveAxis2D(const InputDevice& device, RuntimeInputAction& action, const Binding& binding)
+	{
+		const auto& axes = std::get<Axis2D>(binding.input.value);
+		auto controlType = binding.input.controlType;
+
+		auto x = controlType == InputControlType::DIGITAL
+			? device.GetButtonState(axes.x)
+			: device.GetAxisState(axes.x);
+
+		auto y = controlType == InputControlType::DIGITAL
+			? device.GetButtonState(axes.y)
+			: device.GetAxisState(axes.y);
+
+		auto bindingValue = Vector2F(x.value, y.value);
+
+		if (!action.isValuePending)
+		{
+			action.pendingValue = bindingValue;
+			action.isValuePending = true;
+		}
+		else if (bindingValue.Magnitude() > std::get<Vector2F>(action.pendingValue).Magnitude())
+		{
+			action.pendingValue = bindingValue;
+		}
+	}
+
 	void InputActionResolver::AddUser(InputUserID userID)
 	{
 		// Create empty slots
@@ -311,7 +342,7 @@ namespace DF2D::Core
 	{
 		// The device has already recorded this input, so its state stays truthful; what is suppressed
 		// here is only the gameplay action the input would otherwise fire.
-		if (IsCapturedBy(device, controlID))
+		if (IsCapturedBy(device, inputControlType, controlID))
 			return;
 
 		auto userID = userPairings->GetUserIDFromPairedDevice(device.ID());
@@ -361,6 +392,13 @@ namespace DF2D::Core
 							|| comp.right == controlID;
 						break;
 					}
+
+					case BindingType::AXIS_2D:
+					{
+						auto& axes = std::get<Axis2D>(binding.input.value);
+						matches = axes.x == controlID || axes.y == controlID;
+						break;
+					}
 					}
 
 					if (matches)
@@ -377,6 +415,9 @@ namespace DF2D::Core
 							break;
 						case BindingType::COMPOSITE_2D:
 							ResolveComposite2D(device, action, binding);
+							break;
+						case BindingType::AXIS_2D:
+							ResolveAxis2D(device, action, binding);
 							break;
 						}
 					}

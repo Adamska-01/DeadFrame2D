@@ -62,7 +62,7 @@ namespace DF2D::Core
 
 
 		/** @brief Whether the UI has claimed the kind of input this device produces. */
-		bool IsCapturedBy(const InputDevice& device, int controlID);
+		bool IsCapturedBy(const InputDevice& device, Models::InputControlType inputControlType, int controlID);
 
 		/**
 		 * @brief Resolves and latches the capture decision for one physical control across its press.
@@ -84,6 +84,8 @@ namespace DF2D::Core
 		void ResolveComposite1D(const InputDevice& device, RuntimeInputAction& action, const Models::Binding& binding);
 
 		void ResolveComposite2D(const InputDevice& device, RuntimeInputAction& action, const Models::Binding& binding);
+
+		void ResolveAxis2D(const InputDevice& device, RuntimeInputAction& action, const Models::Binding& binding);
 
 
 		void BeginFrame() override;

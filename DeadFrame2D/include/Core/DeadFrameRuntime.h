@@ -3,6 +3,7 @@
 #include "Core/Services/Time/FrameTimer.h"
 #include "DF2D_API.h"
 #include "Engine/ECS/System/Scene/SceneManager.h"
+#include "Models/SystemConfig.h"
 
 
 namespace DF2D::Core
@@ -24,7 +25,7 @@ namespace DF2D::Core
 
 
 	public:
-		DeadFrameRuntime();
+		explicit DeadFrameRuntime(Models::SystemConfig config = Models::SystemConfig::LoadEngineDefaults());
 
 		virtual ~DeadFrameRuntime();
 

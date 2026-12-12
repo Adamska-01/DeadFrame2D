@@ -194,6 +194,10 @@ namespace DF2D::Core
 
 		UpdateMotionAxisPhase(MouseAxisCode::MOTION_X);
 		UpdateMotionAxisPhase(MouseAxisCode::MOTION_Y);
+
+		// Position is absolute and never reset, so bindings on it are told whenever the pointer moves
+		actionHandler->ProcessBinding(*this, InputControlType::ANALOG, static_cast<int>(MouseAxisCode::POSITION_X));
+		actionHandler->ProcessBinding(*this, InputControlType::ANALOG, static_cast<int>(MouseAxisCode::POSITION_Y));
 	}
 
 	void MouseInputDevice::HandleWheel(const Vector2F& delta)

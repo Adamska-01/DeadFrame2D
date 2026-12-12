@@ -39,6 +39,8 @@ namespace DF2D::Core
 
 		void HandleAxis(Models::ControllerAxisCode axis, float normalizedValue);
 
+		void WriteAxis(int controlID, float value);
+
 
 	public:
 		ControllerInputDevice(Data::InputDeviceID instanceID, const std::string& name, IInputActionHandler* actionHandler);
