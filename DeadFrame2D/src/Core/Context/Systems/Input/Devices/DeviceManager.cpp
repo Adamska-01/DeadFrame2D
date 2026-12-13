@@ -118,9 +118,19 @@ namespace DF2D::Core
 
 		auto& removedDevice = it->second;
 
-		if (currentController != nullptr && currentController->ID() == removedDevice->ID())
+		// Another connected controller takes over, so there is a current one for as long as any is plugged in
+		if (currentController == removedDevice.get())
 		{
 			currentController = nullptr;
+
+			for (auto& [id, device] : devices)
+			{
+				if (id != instanceID && device->Type() == InputDeviceType::CONTROLLER)
+				{
+					currentController = device.get();
+					break;
+				}
+			}
 		}
 
 		if (onDeviceRemoved)

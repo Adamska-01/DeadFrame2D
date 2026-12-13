@@ -28,6 +28,7 @@ namespace DF2D::Core
 
 		virtual ControllerInputDevice* Controller(Data::InputDeviceID id) = 0;
 
+		/** @brief The controller last used. Null only when none is connected. */
 		virtual ControllerInputDevice* CurrentController() = 0;
 	};
 }

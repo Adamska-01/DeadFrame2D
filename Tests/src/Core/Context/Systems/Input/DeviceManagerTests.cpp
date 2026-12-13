@@ -130,6 +130,36 @@ TEST_CASE("Controller disconnect removes the device and clears current")
 }
 
 
+TEST_CASE("Disconnecting the current controller hands over to another connected one")
+{
+	MockInputActionHandler handler;
+	EventDispatcher dispatcher;
+	DeviceManager manager(&handler, dispatcher);
+	ISystemEventSink& sink = manager;
+
+	sink.OnSystemEvent(ControllerConnectedEvent{ 5, "PadOne" });
+	sink.OnSystemEvent(ControllerConnectedEvent{ 9, "PadTwo" });
+	sink.OnSystemEvent(ControllerDisconnectedEvent{ 5 });
+
+	CHECK(manager.CurrentController() == manager.Controller(9));
+}
+
+
+TEST_CASE("Disconnecting an idle controller leaves the current one alone")
+{
+	MockInputActionHandler handler;
+	EventDispatcher dispatcher;
+	DeviceManager manager(&handler, dispatcher);
+	ISystemEventSink& sink = manager;
+
+	sink.OnSystemEvent(ControllerConnectedEvent{ 5, "PadOne" });
+	sink.OnSystemEvent(ControllerConnectedEvent{ 9, "PadTwo" });
+	sink.OnSystemEvent(ControllerDisconnectedEvent{ 9 });
+
+	CHECK(manager.CurrentController() == manager.Controller(5));
+}
+
+
 TEST_CASE("Device removed hook fires with the removed id")
 {
 	MockInputActionHandler handler;
