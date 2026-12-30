@@ -7,6 +7,12 @@
 #include "Utilities/Delegates/MulticastDelegate.h"
 
 
+namespace DF2D::Core
+{
+	class ITimeProvider;
+}
+
+
 namespace DF2D::Engine
 {
 	/**
@@ -53,6 +59,8 @@ namespace DF2D::Engine
 
 		Data::SliderStateColors displayedColors;
 
+		Core::ITimeProvider* frameTimer = nullptr;
+
 
 		void ApplyRange();
 
@@ -92,6 +100,8 @@ namespace DF2D::Engine
 
 		Utilities::MulticastDelegate<float> OnValueChanged;
 
+
+		void Init() override;
 
 		void Update(float deltaTime) override;
 

@@ -1,5 +1,7 @@
 #include "Core/Math/MathUtils.h"
+#include "Core/Services/Time/Abstractions/ITimeProvider.h"
 #include "Engine/ECS/Component/UI/Slider.h"
+#include "Utilities/Debugging/Guards.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -9,6 +11,7 @@ namespace DF2D::Engine
 {
 	using namespace DF2D::Core;
 	using namespace DF2D::Data;
+	using namespace DF2D::Utilities;
 
 
 	namespace
@@ -218,7 +221,14 @@ namespace DF2D::Engine
 	}
 
 
-	void Slider::Update(float deltaTime)
+	void Slider::Init()
+	{
+		IInteractableUI::Init();
+
+		frameTimer = Guard::AgainstNullAssignment(GetGameObject()->ServiceContext().frameTimer, NAME_OF(frameTimer));
+	}
+
+	void Slider::Update(float)
 	{
 		auto targetFraction = ValueFraction();
 		const auto& targetColors = TargetColors();
@@ -228,7 +238,7 @@ namespace DF2D::Engine
 			&& IsSameColors(displayedColors, targetColors))
 			return;
 
-		auto step = EasingStep(deltaTime);
+		auto step = EasingStep(frameTimer->DeltaTimeUnscaled());
 
 		displayedFraction = MathUtils::Lerp(displayedFraction, targetFraction, step);
 		displayedColors = LerpColors(displayedColors, targetColors, step);
